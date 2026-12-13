@@ -146,7 +146,9 @@ class _DashboardPageState extends State<DashboardPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Adresse invalide. Exemple : 192.168.1.42'),
+            content: Text(
+              'Adresse invalide. Entrez l’adresse IP de votre ESP32',
+            ),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -446,7 +448,7 @@ class _DashboardPageState extends State<DashboardPage> {
               results.where((result) {
                 final name = result.advertisementData.advName;
                 return name.isEmpty ||
-                    name.toLowerCase().contains('binsight') ||
+                    name.toLowerCase().contains('binconnect') ||
                     name.toLowerCase().contains('poubelle') ||
                     name.toLowerCase().contains('esp32');
               }),
@@ -618,7 +620,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 onChanged: (value) => _esp32Address = value,
                 controller: TextEditingController(text: _esp32Address),
                 decoration: InputDecoration(
-                  hintText: '192.168.1.42',
+                  hintText: '<adresse-ip-esp32>',
                   prefixIcon: const Icon(Icons.router_rounded),
                   filled: true,
                   fillColor: const Color(0xFFF5F7F6),

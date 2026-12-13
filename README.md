@@ -19,7 +19,7 @@ le volume, la capacité, le couvercle, la batterie et les alertes.
 
 ## Releases publiées
 
-La release GitHub contient les fichiers suivants :
+La dernière release GitHub contient les fichiers suivants :
 
 - `BinConnect-Android.apk` : installation Android directe.
 - `BinConnect-Windows.zip` : application Windows à extraire.
@@ -30,7 +30,14 @@ La release GitHub contient les fichiers suivants :
 - `BinConnect-Web.zip` : site Web statique à héberger.
 
 Les releases sont créées automatiquement pour les tags commençant par `v`,
-par exemple `v1.0.1`.
+par exemple `v1.0.1`. Toutes les releases sont disponibles gratuitement
+sur [GitHub Releases](https://github.com/Romed1400/BinConnect/releases).
+
+> Petit rappel : ce projet est créé avec l'aide d'une intelligence
+> artificielle, sans prétention d'expertise ni prétention à être un « génie
+> du mal ». Tout le monde peut apprendre,
+> modifier et reconstruire BinConnect gratuitement avec les outils open source
+> indiqués dans ce README.
 
 ## Structure du projet
 
@@ -53,7 +60,7 @@ par exemple `v1.0.1`.
 4. Entrez l'adresse IP de l'ESP32 ou du pont Python Windows.
 5. Appuyez sur **Se connecter**.
 
-Exemple : `192.168.1.42`.
+Exemple : `<adresse-ip-affichée-sur-votre-ESP32>`.
 
 ## Connexion Wi-Fi
 
@@ -150,8 +157,8 @@ flutter build apk --release
 ```
 
 L'APK est générée dans `build/app/outputs/flutter-apk/app-release.apk`.
-Elle peut aussi être installée depuis
-`distribute/Android/BinConnect.apk` après avoir reconstruit l'artefact.
+Une APK prête à installer est publiée gratuitement dans les
+[GitHub Releases](https://github.com/Romed1400/BinConnect/releases).
 
 ### Windows
 
@@ -165,7 +172,7 @@ flutter build windows --release
 Pour utiliser le pont Python :
 
 ```powershell
-py -3 windows/python/esp32_bridge.py --esp32 192.168.1.42 --port 8088
+py -3 windows/python/esp32_bridge.py --esp32 <adresse-ip-affichée-sur-votre-ESP32> --port 8088
 ```
 
 Le lanceur est disponible dans `windows/python/start_bridge.bat`.
