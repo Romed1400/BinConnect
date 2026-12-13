@@ -1,0 +1,27 @@
+{
+  "configurations": [
+    {
+      "name": "Win32",
+      "compilerPath": "cl.exe",
+      "includePath": [
+        "${workspaceFolder}/windows",
+        "${workspaceFolder}/windows/runner",
+        "${workspaceFolder}/windows/flutter",
+        "${workspaceFolder}/../flutter/bin/cache/artifacts/engine/windows-x64",
+        "${workspaceFolder}/../flutter/bin/cache/artifacts/engine/common",
+        "${workspaceFolder}/../flutter/engine/src/flutter/shell/platform/windows/client_wrapper/include",
+        "${workspaceFolder}/../flutter/engine/src/flutter/shell/platform/common/public"
+      ],
+      "defines": [
+        "_DEBUG",
+        "UNICODE",
+        "_UNICODE"
+      ],
+      "windowsSdkVersion": "10.0.26100.0",
+      "cStandard": "c17",
+      "cppStandard": "c++17",
+      "intelliSenseMode": "windows-msvc-x64"
+    }
+  ],
+  "version": 4
+}
