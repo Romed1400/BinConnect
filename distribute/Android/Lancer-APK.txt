@@ -1,0 +1,7 @@
+Installer app-release.apk sur Android :
+
+1. Copiez app-release.apk sur le telephone.
+2. Ouvrez le fichier depuis le gestionnaire de fichiers.
+3. Autorisez l'installation depuis cette source si Android le demande.
+4. Ouvrez BinConnect.
+5. Autorisez les notifications.

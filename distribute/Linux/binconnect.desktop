@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=BinConnect
+Comment=Poubelle intelligente ESP32
+Exec=/chemin/vers/binconnect
+Icon=/chemin/vers/logo.png
+Terminal=false
+Categories=Utility;
