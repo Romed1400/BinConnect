@@ -29,7 +29,7 @@ class SmartBinApp extends StatelessWidget {
         brightness: Brightness.light,
         scaffoldBackgroundColor: const Color(0xFFF5F7F6),
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF177B61),
+          seedColor: const Color(0xFF144776),
           brightness: Brightness.light,
         ),
         textTheme: const TextTheme(
@@ -616,8 +616,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 label: const Text('Rechercher une poubelle Bluetooth'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 48),
-                  foregroundColor: const Color(0xFF177B61),
-                  side: const BorderSide(color: Color(0xFF177B61)),
+                  foregroundColor: const Color(0xFF144776),
+                  side: const BorderSide(color: Color(0xFF144776)),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -639,8 +639,8 @@ class _DashboardPageState extends State<DashboardPage> {
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const CircleAvatar(
-                          backgroundColor: Color(0xFFEAF5EF),
-                          foregroundColor: Color(0xFF177B61),
+                          backgroundColor: Color(0xFFEAF1F7),
+                          foregroundColor: Color(0xFF144776),
                           child: Icon(Icons.delete_outline_rounded),
                         ),
                         title: Text(
@@ -663,7 +663,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F7F4),
+                  color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Text(
@@ -684,7 +684,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 child: FilledButton(
                   onPressed: () => _connectToEsp32(sheetContext),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF177B61),
+                    backgroundColor: const Color(0xFF144776),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -769,7 +769,7 @@ class _Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 240,
-      color: const Color(0xFF15342B),
+      color: const Color(0xFF12365A),
       padding: const EdgeInsets.fromLTRB(18, 24, 18, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -810,8 +810,8 @@ class _Sidebar extends StatelessWidget {
             icon: const Icon(Icons.add_rounded, size: 18),
             label: const Text('Ajouter'),
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF15342B),
-              backgroundColor: const Color(0xFFB9DCCD),
+              foregroundColor: const Color(0xFF12365A),
+              backgroundColor: const Color(0xFF9CB8D1),
               minimumSize: const Size(double.infinity, 48),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -841,7 +841,7 @@ class _NavItem extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
-        color: active ? const Color(0xFF25493E) : Colors.transparent,
+        color: active ? const Color(0xFF1D568A) : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -849,7 +849,7 @@ class _NavItem extends StatelessWidget {
           Icon(
             icon,
             size: 20,
-            color: active ? const Color(0xFFB9DCCD) : const Color(0xFF9FB0AA),
+            color: active ? const Color(0xFF9CB8D1) : const Color(0xFF9FB0AA),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -921,7 +921,7 @@ class _TopBar extends StatelessWidget {
               color: isDemo
                   ? const Color(0xFFFFF4DB)
                   : (isConnected
-                        ? const Color(0xFFEAF5EF)
+                        ? const Color(0xFFEAF1F7)
                         : const Color(0xFFFDEAE5)),
               borderRadius: BorderRadius.circular(10),
             ),
@@ -935,7 +935,7 @@ class _TopBar extends StatelessWidget {
                     color: isDemo
                         ? const Color(0xFFC18A24)
                         : (isConnected
-                              ? const Color(0xFF177B61)
+                              ? const Color(0xFF144776)
                               : const Color(0xFFC84B31)),
                   ),
                 ),
@@ -950,7 +950,7 @@ class _TopBar extends StatelessWidget {
                     color: isDemo
                         ? const Color(0xFF8A651E)
                         : (isConnected
-                              ? const Color(0xFF177B61)
+                              ? const Color(0xFF144776)
                               : const Color(0xFFC84B31)),
                   ),
                 ),
@@ -1003,7 +1003,7 @@ class _DashboardContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final statusColor = fillLevel >= 90
         ? const Color(0xFFC84B31)
-        : const Color(0xFF177B61);
+        : const Color(0xFF144776);
     final statusText = fillLevel >= 90
         ? 'Collecte recommandée'
         : 'Collecte non requise';
@@ -1034,10 +1034,10 @@ class _DashboardContent extends StatelessWidget {
                     : Icons.lock_outline_rounded,
                 color: lidOpen
                     ? const Color(0xFFB77A16)
-                    : const Color(0xFF177B61),
+                    : const Color(0xFF144776),
                 background: lidOpen
                     ? const Color(0xFFFFF5DF)
-                    : const Color(0xFFEAF5EF),
+                    : const Color(0xFFEAF1F7),
                 lidOpen: lidOpen,
                 lidBusy: lidBusy,
                 onSetLid: onSetLid,
@@ -1054,10 +1054,10 @@ class _DashboardContent extends StatelessWidget {
                       : 'Recharge recommandée',
                   icon: Icons.bolt_rounded,
                   color: battery > 25
-                      ? const Color(0xFF177B61)
+                      ? const Color(0xFF144776)
                       : const Color(0xFFC84B31),
                   background: battery > 25
-                      ? const Color(0xFFEAF5EF)
+                      ? const Color(0xFFEAF1F7)
                       : const Color(0xFFFDEAE5),
                 ),
               ),
@@ -1125,7 +1125,7 @@ class _FillCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = fillLevel >= 90
         ? const Color(0xFFC84B31)
-        : const Color(0xFF177B61);
+        : const Color(0xFF144776);
     return Container(
       height: 250,
       padding: const EdgeInsets.all(22),
@@ -1179,7 +1179,7 @@ class _FillCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: fillLevel >= 90
                             ? const Color(0xFFFDEAE5)
-                            : const Color(0xFFEAF5EF),
+                            : const Color(0xFFEAF1F7),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -1390,7 +1390,7 @@ class _HistoryCard extends StatelessWidget {
                 'Tendance',
                 style: TextStyle(
                   fontSize: 12,
-                  color: Color(0xFF177B61),
+                  color: Color(0xFF144776),
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1497,8 +1497,8 @@ class _ChartPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            const Color(0xFF177B61).withValues(alpha: 0.18),
-            const Color(0xFF177B61).withValues(alpha: 0.02),
+            const Color(0xFF144776).withValues(alpha: 0.18),
+            const Color(0xFF144776).withValues(alpha: 0.02),
           ],
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
     );
@@ -1506,7 +1506,7 @@ class _ChartPainter extends CustomPainter {
     canvas.drawPath(
       linePath,
       Paint()
-        ..color = const Color(0xFF177B61)
+        ..color = const Color(0xFF144776)
         ..strokeWidth = 3
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round,
@@ -1523,7 +1523,7 @@ class _ChartPainter extends CustomPainter {
       points.last,
       5,
       Paint()
-        ..color = const Color(0xFF177B61)
+        ..color = const Color(0xFF144776)
         ..strokeWidth = 3
         ..style = PaintingStyle.stroke,
     );

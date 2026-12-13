@@ -11,7 +11,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const SmartBinApp());
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('Tableau de bord'), findsWidgets);
     expect(find.text('Niveau de remplissage'), findsOneWidget);
