@@ -1,0 +1,143 @@
+name: Build and publish BinConnect releases
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version de la release"
+        required: true
+        default: "v1.0.1"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk BinConnect-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: BinConnect-Android.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter config --enable-windows-desktop
+      - run: flutter build windows --release
+      - run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath BinConnect-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: BinConnect-Windows.zip
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update
+      - run: sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter config --enable-linux-desktop
+      - run: flutter build linux --release
+      - run: cd build/linux/x64/release && zip -r ../../../../BinConnect-Linux.zip bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: BinConnect-Linux.zip
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter config --enable-macos-desktop
+      - run: flutter build macos --release
+      - run: |
+          cd build/macos/Build/Products/Release
+          zip -ry ../../../../../BinConnect-macOS.zip BinConnect.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: BinConnect-macOS.zip
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - run: |
+          cd build/ios/iphoneos
+          zip -ry ../../../BinConnect-iOS-Unsigned.zip Runner.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: BinConnect-iOS-Unsigned.zip
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build web --release
+      - run: cd build/web && zip -r ../../BinConnect-Web.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: BinConnect-Web.zip
+
+  publish:
+    needs: [android, windows, linux, macos, ios, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="${{ inputs.version }}"
+          fi
+          gh release create "$tag" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "BinConnect $tag" \
+            --notes "Publication BinConnect $tag : Android, Windows, Linux, macOS, iOS non signé et Web."

@@ -17,6 +17,21 @@ le volume, la capacité, le couvercle, la batterie et les alertes.
 | Linux | Oui | Oui | Selon le bureau |
 | Web | Oui | Selon le navigateur | Oui |
 
+## Releases publiées
+
+La release GitHub contient les fichiers suivants :
+
+- `BinConnect-Android.apk` : installation Android directe.
+- `BinConnect-Windows.zip` : application Windows à extraire.
+- `BinConnect-Linux.zip` : bundle Linux à extraire.
+- `BinConnect-macOS.zip` : application macOS à déplacer dans Applications.
+- `BinConnect-iOS-Unsigned.zip` : application iOS non signée, destinée
+  à un projet Xcode ou à une installation via certificat Apple valide.
+- `BinConnect-Web.zip` : site Web statique à héberger.
+
+Les releases sont créées automatiquement pour les tags commençant par `v`,
+par exemple `v1.0.1`.
+
 ## Structure du projet
 
 - `lib/main.dart` : interface, données ESP32 et Bluetooth BLE.
