@@ -2,7 +2,7 @@
   "configurations": [
     {
       "name": "Win32",
-      "compilerPath": "cl.exe",
+      "compilerPath": "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe",
       "includePath": [
         "${workspaceFolder}/windows",
         "${workspaceFolder}/windows/runner",
@@ -10,7 +10,13 @@
         "${workspaceFolder}/../flutter/bin/cache/artifacts/engine/windows-x64",
         "${workspaceFolder}/../flutter/bin/cache/artifacts/engine/common",
         "${workspaceFolder}/../flutter/engine/src/flutter/shell/platform/windows/client_wrapper/include",
-        "${workspaceFolder}/../flutter/engine/src/flutter/shell/platform/common/public"
+        "${workspaceFolder}/../flutter/engine/src/flutter/shell/platform/common/public",
+        "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207/include",
+        "C:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0/ucrt",
+        "C:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0/shared",
+        "C:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0/um",
+        "C:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0/winrt",
+        "C:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0/cppwinrt"
       ],
       "defines": [
         "_DEBUG",
