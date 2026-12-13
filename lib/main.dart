@@ -5,37 +5,14 @@ import 'dart:math';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 
-final FlutterLocalNotificationsPlugin _notifications =
-    FlutterLocalNotificationsPlugin();
 const String _bleServiceUuid = '0000ffe0-0000-1000-8000-00805f9b34fb';
 const String _bleStatusUuid = '0000ffe1-0000-1000-8000-00805f9b34fb';
 const String _bleLidUuid = '0000ffe2-0000-1000-8000-00805f9b34fb';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await _notifications.initialize(
-    settings: const InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-      iOS: DarwinInitializationSettings(
-        requestAlertPermission: true,
-        requestBadgePermission: true,
-        requestSoundPermission: true,
-      ),
-      macOS: DarwinInitializationSettings(
-        requestAlertPermission: true,
-        requestBadgePermission: true,
-        requestSoundPermission: true,
-      ),
-    ),
-  );
-  await _notifications
-      .resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >()
-      ?.requestNotificationsPermission();
   runApp(const SmartBinApp());
 }
 
@@ -302,23 +279,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _showFullNotification() async {
-    await _notifications.show(
-      id: 1,
-      title: 'Poubelle presque pleine',
-      body:
-          '${_liters.toStringAsFixed(1)} L remplis sur ${_capacityLiters.toStringAsFixed(0)} L',
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'binconnect_alerts',
-          'Alertes poubelle',
-          channelDescription: 'Notifications de remplissage de la poubelle',
-          importance: Importance.high,
-          priority: Priority.high,
-        ),
-        iOS: DarwinNotificationDetails(),
-        macOS: DarwinNotificationDetails(),
-      ),
-    );
+    return;
   }
 
   Future<void> _setLid(bool open) async {

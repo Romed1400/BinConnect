@@ -1,4 +1,4 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-start "" "BinConnect.exe"
+start "" "%~dp0BinConnect-Windows\BinConnect.exe"
