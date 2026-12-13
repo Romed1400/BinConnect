@@ -39,6 +39,57 @@ sur [GitHub Releases](https://github.com/Romed1400/BinConnect/releases).
 > modifier et reconstruire BinConnect gratuitement avec les outils open source
 > indiqués dans ce README.
 
+## Prérequis selon la plateforme
+
+### Pour utiliser les fichiers publiés
+
+| Plateforme | Prérequis |
+|---|---|
+| Windows | Windows 10 ou 11, version 64 bits. |
+| Android | Android 8 ou plus récent. Autorisez Bluetooth pour la connexion BLE. |
+| Linux | Linux avec GTK 3 et les bibliothèques graphiques du bureau. |
+| macOS | macOS compatible avec l'application. Xcode est nécessaire seulement pour reconstruire le projet. |
+| iOS | iPhone compatible avec iOS. Une signature Apple est nécessaire pour une installation hors App Store. |
+| Web | Chrome, Edge, Firefox ou Safari récent. |
+
+### Pour construire le projet
+
+- Git.
+- Flutter SDK stable.
+- Android Studio avec Android SDK pour Android.
+- Visual Studio 2022 avec **Desktop development with C++** pour Windows.
+- Python 3 uniquement pour le pont Windows facultatif.
+- Xcode pour macOS et iOS.
+- Clang, CMake, Ninja, GTK 3 et les outils de développement pour Linux.
+
+Vérifiez les outils disponibles :
+
+```text
+git --version
+flutter doctor
+flutter pub get
+```
+
+## Télécharger puis lancer depuis Windows
+
+Téléchargez `BinConnect-Windows.zip` depuis
+[GitHub Releases](https://github.com/Romed1400/BinConnect/releases),
+placez-le dans votre dossier Téléchargements, puis utilisez :
+
+```powershell
+$zip = "$env:USERPROFILE\Downloads\BinConnect-Windows.zip"
+$folder = "$env:USERPROFILE\Downloads\BinConnect-Windows"
+
+Expand-Archive -Path $zip -DestinationPath $folder -Force
+Start-Process "$folder\BinConnect.exe"
+```
+
+Ou extrayez manuellement l'archive, puis ouvrez :
+
+```text
+Téléchargements\BinConnect-Windows\BinConnect.exe
+```
+
 ## Structure du projet
 
 - `lib/main.dart` : interface, données ESP32 et Bluetooth BLE.
@@ -151,6 +202,16 @@ flutter test
 
 ### Android
 
+Téléchargez `BinConnect-Android.apk` depuis les GitHub Releases.
+Placez-le dans le dossier Téléchargements du téléphone, ouvrez-le avec
+l'application Fichiers, puis appuyez sur **Installer**.
+
+Autorisez les permissions demandées : Bluetooth pour la connexion BLE,
+localisation uniquement si Android le demande pour le scan, et
+notifications pour les alertes.
+
+Pour construire depuis les sources :
+
 ```powershell
 flutter run -d android
 flutter build apk --release
@@ -179,6 +240,18 @@ Le lanceur est disponible dans `windows/python/start_bridge.bat`.
 
 ### Web
 
+Téléchargez `BinConnect-Web.zip`, extrayez-le dans votre dossier
+Téléchargements, puis démarrez un serveur local :
+
+```powershell
+cd "$env:USERPROFILE\Downloads\BinConnect-Web"
+py -3 -m http.server 8090
+```
+
+Ouvrez ensuite `http://127.0.0.1:8090`.
+
+Pour compiler depuis les sources :
+
 ```powershell
 flutter run -d chrome
 flutter build web --release
@@ -189,7 +262,18 @@ pour permettre les appels depuis un navigateur.
 
 ### Linux
 
-Sur Linux :
+Téléchargez `BinConnect-Linux.zip`, ouvrez un terminal dans votre dossier
+Téléchargements, puis lancez :
+
+```bash
+cd ~/Downloads
+unzip BinConnect-Linux.zip -d BinConnect-Linux
+cd BinConnect-Linux/bundle
+chmod +x binconnect
+./binconnect
+```
+
+Installez les dépendances puis construisez depuis les sources :
 
 ```bash
 sudo apt update
@@ -201,7 +285,18 @@ flutter build linux --release
 
 ### macOS
 
-Sur macOS avec Xcode :
+Téléchargez `BinConnect-macOS.zip`, déplacez `BinConnect.app` vers le
+dossier Applications, puis lancez-le depuis Applications.
+
+Depuis le dossier Téléchargements :
+
+```bash
+cd ~/Downloads
+unzip BinConnect-macOS.zip
+open BinConnect.app
+```
+
+Pour construire depuis les sources sur macOS avec Xcode :
 
 ```bash
 flutter pub get
@@ -211,7 +306,11 @@ flutter build macos --release
 
 ### iOS
 
-Sur macOS avec Xcode :
+Téléchargez `BinConnect-iOS-Unsigned.zip` comme artefact de construction.
+Une application iOS installable hors App Store nécessite un Mac, Xcode,
+un certificat Apple valide et un provisioning profile.
+
+Pour ouvrir le projet depuis les sources sur macOS avec Xcode :
 
 ```bash
 flutter pub get
