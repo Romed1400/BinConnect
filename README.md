@@ -26,6 +26,10 @@ le volume, la capacité, le couvercle, la batterie et les alertes.
 - `windows/python/esp32_bridge.py` : pont HTTP Python facultatif.
 - `.github/workflows/flutter.yml` : analyse, tests et compilation Web.
 
+> **Sécurité du réseau** : la communication Wi-Fi proposée dans
+> l'exemple utilise HTTP en clair. Pour une utilisation professionnelle,
+> ajoutez une authentification sur l'ESP32 et utilisez HTTPS/TLS.
+
 ## Première utilisation
 
 1. Placez l'appareil et l'ESP32 sur le même réseau Wi-Fi.
@@ -131,6 +135,8 @@ flutter build apk --release
 ```
 
 L'APK est générée dans `build/app/outputs/flutter-apk/app-release.apk`.
+Elle peut aussi être installée depuis
+`distribute/Android/BinConnect.apk` après avoir reconstruit l'artefact.
 
 ### Windows
 
@@ -202,6 +208,14 @@ flutter build ios --release
 - HTML, JavaScript et WebAssembly : version Web.
 - C++ Arduino : firmware ESP32.
 - JSON : format des données.
+
+## Téléchargement des sources
+
+```bash
+git clone https://github.com/Romed1400/BinConnect.git
+cd BinConnect
+flutter pub get
+```
 
 ## Licence
 
