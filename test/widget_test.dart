@@ -58,5 +58,8 @@ void main() {
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Langue'), findsOneWidget);
     expect(find.text('Projet GitHub'), findsOneWidget);
+
+    expect(find.text('Français'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
   });
 }

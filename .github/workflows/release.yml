@@ -9,7 +9,7 @@ on:
       version:
         description: "Version de la release"
         required: true
-        default: "v1.0.4"
+        default: "v1.0.5"
         type: string
 
 permissions:

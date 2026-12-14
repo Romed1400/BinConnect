@@ -20,6 +20,29 @@ Future<void> main() async {
   runApp(const SmartBinApp());
 }
 
+class AppLanguageScope extends InheritedWidget {
+  const AppLanguageScope({
+    super.key,
+    required this.languageCode,
+    required super.child,
+  });
+
+  final String languageCode;
+
+  static AppLanguageScope of(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<AppLanguageScope>()!;
+  }
+
+  @override
+  bool updateShouldNotify(AppLanguageScope oldWidget) {
+    return languageCode != oldWidget.languageCode;
+  }
+}
+
+String tr(BuildContext context, String french, String english) {
+  return AppLanguageScope.of(context).languageCode == 'en' ? english : french;
+}
+
 class SmartBinApp extends StatefulWidget {
   const SmartBinApp({super.key});
 
@@ -100,10 +123,13 @@ class _SmartBinAppState extends State<SmartBinApp> {
           margin: EdgeInsets.zero,
         ),
       ),
-      home: DashboardPage(
-        onThemeChanged: (mode) => setState(() => _themeMode = mode),
-        onLanguageChanged: (language) =>
-            setState(() => _locale = Locale(language)),
+      home: AppLanguageScope(
+        languageCode: _locale.languageCode,
+        child: DashboardPage(
+          onThemeChanged: (mode) => setState(() => _themeMode = mode),
+          onLanguageChanged: (language) =>
+              setState(() => _locale = Locale(language)),
+        ),
       ),
     );
   }
@@ -1116,25 +1142,25 @@ class _Sidebar extends StatelessWidget {
           const SizedBox(height: 40),
           _NavItem(
             icon: Icons.grid_view_rounded,
-            label: 'Tableau de bord',
+            label: tr(context, 'Tableau de bord', 'Dashboard'),
             active: selectedPage == 0,
             onTap: () => onSelected(0),
           ),
           _NavItem(
             icon: Icons.history_rounded,
-            label: 'Historique',
+            label: tr(context, 'Historique', 'History'),
             active: selectedPage == 1,
             onTap: () => onSelected(1),
           ),
           _NavItem(
             icon: Icons.notifications_none_rounded,
-            label: 'Alertes',
+            label: tr(context, 'Alertes', 'Alerts'),
             active: selectedPage == 2,
             onTap: () => onSelected(2),
           ),
           _NavItem(
             icon: Icons.settings_outlined,
-            label: 'Paramètres',
+            label: tr(context, 'Paramètres', 'Settings'),
             active: selectedPage == 3,
             onTap: () => onSelected(3),
           ),
@@ -1239,17 +1265,23 @@ class _TopBar extends StatelessWidget {
                 ),
               ),
             ),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Tableau de bord',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  tr(context, 'Tableau de bord', 'Dashboard'),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 Text(
-                  'Poubelle principale',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF7B8882)),
+                  tr(context, 'Poubelle principale', 'Main bin'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF7B8882),
+                  ),
                 ),
               ],
             ),
@@ -1282,8 +1314,10 @@ class _TopBar extends StatelessWidget {
                 const SizedBox(width: 7),
                 Text(
                   isDemo
-                      ? 'Démonstration'
-                      : (isConnected ? 'En ligne' : 'Hors ligne'),
+                      ? tr(context, 'Démonstration', 'Demo')
+                      : (isConnected
+                            ? tr(context, 'En ligne', 'Online')
+                            : tr(context, 'Hors ligne', 'Offline')),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -2044,22 +2078,22 @@ class _BottomNav extends StatelessWidget {
       selectedIndex: selectedPage,
       onDestinationSelected: onSelected,
       destinations: [
-        const NavigationDestination(
-          icon: Icon(Icons.grid_view_outlined),
-          selectedIcon: Icon(Icons.grid_view_rounded),
-          label: 'Accueil',
+        NavigationDestination(
+          icon: const Icon(Icons.grid_view_outlined),
+          selectedIcon: const Icon(Icons.grid_view_rounded),
+          label: tr(context, 'Accueil', 'Home'),
         ),
-        const NavigationDestination(
-          icon: Icon(Icons.history_rounded),
-          label: 'Historique',
+        NavigationDestination(
+          icon: const Icon(Icons.history_rounded),
+          label: tr(context, 'Historique', 'History'),
         ),
-        const NavigationDestination(
-          icon: Icon(Icons.notifications_none_rounded),
-          label: 'Alertes',
+        NavigationDestination(
+          icon: const Icon(Icons.notifications_none_rounded),
+          label: tr(context, 'Alertes', 'Alerts'),
         ),
-        const NavigationDestination(
-          icon: Icon(Icons.settings_outlined),
-          label: 'Réglages',
+        NavigationDestination(
+          icon: const Icon(Icons.settings_outlined),
+          label: tr(context, 'Réglages', 'Settings'),
         ),
       ],
     );
@@ -2090,9 +2124,9 @@ class _HistoryPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Historique',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        Text(
+          tr(context, 'Historique', 'History'),
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 16),
         Wrap(
@@ -2103,7 +2137,7 @@ class _HistoryPage extends StatelessWidget {
               width: 260,
               child: _HistoryMetric(
                 icon: Icons.lock_open_rounded,
-                title: 'Ouvertures totales',
+                title: tr(context, 'Ouvertures totales', 'Total openings'),
                 value: '$lidOpenCount',
                 color: const Color(0xFF144776),
               ),
@@ -2112,7 +2146,7 @@ class _HistoryPage extends StatelessWidget {
               width: 260,
               child: _HistoryMetric(
                 icon: Icons.speed_rounded,
-                title: 'Temps jusqu’à 80 %',
+                title: tr(context, 'Temps jusqu’à 80 %', 'Time to 80%'),
                 value: _formatDuration(timeTo80),
                 color: const Color(0xFFC18A24),
               ),
@@ -2120,15 +2154,19 @@ class _HistoryPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-        const Text(
-          'Dernières ouvertures',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+        Text(
+          tr(context, 'Dernières ouvertures', 'Latest openings'),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
         if (lidOpenEvents.isEmpty)
-          const _EmptyHistory(
+          _EmptyHistory(
             icon: Icons.lock_open_rounded,
-            text: 'Aucune ouverture enregistrée',
+            text: tr(
+              context,
+              'Aucune ouverture enregistrée',
+              'No opening recorded',
+            ),
           )
         else
           ...lidOpenEvents
@@ -2207,15 +2245,19 @@ class _AlertsPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Alertes',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        Text(
+          tr(context, 'Alertes', 'Alerts'),
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 16),
         if (alertEvents.isEmpty)
-          const _EmptyHistory(
+          _EmptyHistory(
             icon: Icons.notifications_none_rounded,
-            text: 'Aucune notification enregistrée',
+            text: tr(
+              context,
+              'Aucune notification enregistrée',
+              'No notification recorded',
+            ),
           )
         else
           ...alertEvents
@@ -2346,9 +2388,9 @@ class _SettingsPageState extends State<_SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Paramètres',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        Text(
+          tr(context, 'Paramètres', 'Settings'),
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 16),
         Card(
@@ -2357,26 +2399,29 @@ class _SettingsPageState extends State<_SettingsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Thème',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                Text(
+                  tr(context, 'Thème', 'Theme'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 SegmentedButton<String>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: 'light',
-                      label: Text('Clair'),
+                      label: Text(tr(context, 'Clair', 'Light')),
                       icon: Icon(Icons.light_mode_rounded),
                     ),
                     ButtonSegment(
                       value: 'dark',
-                      label: Text('Sombre'),
+                      label: Text(tr(context, 'Sombre', 'Dark')),
                       icon: Icon(Icons.dark_mode_rounded),
                     ),
                     ButtonSegment(
                       value: 'system',
-                      label: Text('Auto'),
+                      label: Text(tr(context, 'Auto', 'Auto')),
                       icon: Icon(Icons.brightness_auto_rounded),
                     ),
                   ],
@@ -2391,11 +2436,11 @@ class _SettingsPageState extends State<_SettingsPage> {
         Card(
           child: SwitchListTile(
             secondary: const Icon(Icons.notifications_active_rounded),
-            title: const Text('Notifications'),
+            title: Text(tr(context, 'Notifications', 'Notifications')),
             subtitle: Text(
               _notificationsEnabled
-                  ? 'Alertes activées'
-                  : 'Alertes désactivées',
+                  ? tr(context, 'Alertes activées', 'Alerts enabled')
+                  : tr(context, 'Alertes désactivées', 'Alerts disabled'),
             ),
             value: _notificationsEnabled,
             onChanged: _setNotifications,
@@ -2408,16 +2453,19 @@ class _SettingsPageState extends State<_SettingsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Langue',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                Text(
+                  tr(context, 'Langue', 'Language'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 SegmentedButton<String>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: 'fr',
-                      label: Text('Français'),
+                      label: Text(tr(context, 'Français', 'Français')),
                       icon: Icon(Icons.language_rounded),
                     ),
                     ButtonSegment(
@@ -2437,7 +2485,7 @@ class _SettingsPageState extends State<_SettingsPage> {
         Card(
           child: ListTile(
             leading: const Icon(Icons.code_rounded),
-            title: const Text('Projet GitHub'),
+            title: Text(tr(context, 'Projet GitHub', 'GitHub project')),
             subtitle: const Text('github.com/Romed1400/BinConnect'),
             trailing: const Icon(Icons.open_in_new_rounded),
             onTap: _openGitHub,

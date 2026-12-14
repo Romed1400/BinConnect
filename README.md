@@ -30,7 +30,7 @@ La dernière release GitHub contient les fichiers suivants :
 - `BinConnect-Web.zip` : site Web statique à héberger.
 
 Les releases sont créées automatiquement pour les tags commençant par `v`,
-par exemple `v1.0.1`. Toutes les releases sont disponibles gratuitement
+par exemple `v1.0.4`. Toutes les releases sont disponibles gratuitement
 sur [GitHub Releases](https://github.com/Romed1400/BinConnect/releases).
 
 > Petit rappel : ce projet est créé avec l'aide d'une intelligence
@@ -38,6 +38,20 @@ sur [GitHub Releases](https://github.com/Romed1400/BinConnect/releases).
 > du mal ». Tout le monde peut apprendre,
 > modifier et reconstruire BinConnect gratuitement avec les outils open source
 > indiqués dans ce README.
+
+## Fonctionnalités principales
+
+- Suivi du remplissage en pourcentage et en litres.
+- Détection du couvercle ouvert ou fermé.
+- Connexion Wi-Fi à l'ESP32.
+- Connexion Bluetooth BLE à l'ESP32.
+- Historique des ouvertures et temps pour atteindre 80 %.
+- Alertes à 80 % et 90 %.
+- Historique local des notifications.
+- Thème clair, sombre ou automatique.
+- Interface disponible en Français et English.
+- Lien direct vers le dépôt GitHub depuis Paramètres.
+- Alertes locales activables ou désactivables depuis Paramètres.
 
 ## Historique et alertes
 
@@ -49,6 +63,8 @@ sur [GitHub Releases](https://github.com/Romed1400/BinConnect/releases).
 - Une notification de type bannière est affichée à 80 %.
 - Une nouvelle alerte à 80 % apparaît une seule fois par cycle ;
   elle se réarme lorsque le remplissage redescend sous 75 %.
+- Les alertes peuvent être activées ou désactivées depuis Paramètres.
+- Les notifications affichées sont des bannières locales dans l'application.
 
 ## Mode d'affichage
 
