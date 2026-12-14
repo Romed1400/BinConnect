@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-// ignore: deprecated_member_use
+// ignore_for_file: deprecated_member_use
+import 'package:flutter_localizations/flutter_localizations.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const String _bleServiceUuid = '0000ffe0-0000-1000-8000-00805f9b34fb';
 const String _bleStatusUuid = '0000ffe1-0000-1000-8000-00805f9b34fb';
@@ -26,6 +29,7 @@ class SmartBinApp extends StatefulWidget {
 
 class _SmartBinAppState extends State<SmartBinApp> {
   ThemeMode _themeMode = ThemeMode.system;
+  Locale _locale = const Locale('fr');
 
   @override
   void initState() {
@@ -36,6 +40,7 @@ class _SmartBinAppState extends State<SmartBinApp> {
   Future<void> _loadTheme() async {
     final preferences = await SharedPreferences.getInstance();
     final saved = preferences.getString('themeMode') ?? 'system';
+    final language = preferences.getString('language') ?? 'fr';
     if (!mounted) return;
     setState(() {
       _themeMode = saved == 'dark'
@@ -43,6 +48,7 @@ class _SmartBinAppState extends State<SmartBinApp> {
           : saved == 'light'
           ? ThemeMode.light
           : ThemeMode.system;
+      _locale = Locale(language);
     });
   }
 
@@ -52,6 +58,13 @@ class _SmartBinAppState extends State<SmartBinApp> {
       title: 'BinConnect',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
+      locale: _locale,
+      supportedLocales: const [Locale('fr'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
@@ -89,6 +102,8 @@ class _SmartBinAppState extends State<SmartBinApp> {
       ),
       home: DashboardPage(
         onThemeChanged: (mode) => setState(() => _themeMode = mode),
+        onLanguageChanged: (language) =>
+            setState(() => _locale = Locale(language)),
       ),
     );
   }
@@ -121,9 +136,14 @@ class BinAlert {
 }
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key, required this.onThemeChanged});
+  const DashboardPage({
+    super.key,
+    required this.onThemeChanged,
+    required this.onLanguageChanged,
+  });
 
   final ValueChanged<ThemeMode> onThemeChanged;
+  final ValueChanged<String> onLanguageChanged;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -153,6 +173,7 @@ class _DashboardPageState extends State<DashboardPage> {
   Duration _timeTo80 = Duration.zero;
   DateTime? _fillStartTime;
   bool _alert80Shown = false;
+  bool _notificationsEnabled = true;
   final List<DateTime> _lidOpenEvents = [];
   final List<BinAlert> _alertEvents = [];
 
@@ -205,6 +226,8 @@ class _DashboardPageState extends State<DashboardPage> {
       _fillStartTime = fillStartIso == null
           ? null
           : DateTime.tryParse(fillStartIso);
+      _notificationsEnabled =
+          preferences.getBool('notificationsEnabled') ?? true;
     });
   }
 
@@ -542,6 +565,14 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   void _checkFullAlert() {
+    final notificationsEnabled = _notificationsEnabled;
+
+    if (!notificationsEnabled) {
+      if (_fillLevel < 75) _alert80Shown = false;
+      if (_fillLevel < 85) _fullAlertShown = false;
+      return;
+    }
+
     if (_fillLevel >= 80 && !_alert80Shown) {
       _alert80Shown = true;
       _updateFillHistory(_fillLevel);
@@ -966,7 +997,10 @@ class _DashboardPageState extends State<DashboardPage> {
       return _AlertsPage(alertEvents: _alertEvents);
     }
     if (_selectedPage == 3) {
-      return _SettingsPage(onThemeChanged: widget.onThemeChanged);
+      return _SettingsPage(
+        onThemeChanged: widget.onThemeChanged,
+        onLanguageChanged: widget.onLanguageChanged,
+      );
     }
     return _DashboardContent(
       fillLevel: _fillLevel,
@@ -2239,9 +2273,13 @@ class _EmptyHistory extends StatelessWidget {
 }
 
 class _SettingsPage extends StatefulWidget {
-  const _SettingsPage({required this.onThemeChanged});
+  const _SettingsPage({
+    required this.onThemeChanged,
+    required this.onLanguageChanged,
+  });
 
   final ValueChanged<ThemeMode> onThemeChanged;
+  final ValueChanged<String> onLanguageChanged;
 
   @override
   State<_SettingsPage> createState() => _SettingsPageState();
@@ -2249,6 +2287,8 @@ class _SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<_SettingsPage> {
   String _theme = 'system';
+  bool _notificationsEnabled = true;
+  String _language = 'fr';
 
   @override
   void initState() {
@@ -2261,6 +2301,9 @@ class _SettingsPageState extends State<_SettingsPage> {
     if (!mounted) return;
     setState(() {
       _theme = preferences.getString('themeMode') ?? 'system';
+      _notificationsEnabled =
+          preferences.getBool('notificationsEnabled') ?? true;
+      _language = preferences.getString('language') ?? 'fr';
     });
   }
 
@@ -2276,6 +2319,26 @@ class _SettingsPageState extends State<_SettingsPage> {
           ? ThemeMode.light
           : ThemeMode.system,
     );
+  }
+
+  Future<void> _setNotifications(bool enabled) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool('notificationsEnabled', enabled);
+    if (!mounted) return;
+    setState(() => _notificationsEnabled = enabled);
+  }
+
+  Future<void> _setLanguage(String language) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('language', language);
+    if (!mounted) return;
+    setState(() => _language = language);
+    widget.onLanguageChanged(language);
+  }
+
+  Future<void> _openGitHub() async {
+    final uri = Uri.parse('https://github.com/Romed1400/BinConnect');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -2322,6 +2385,62 @@ class _SettingsPageState extends State<_SettingsPage> {
                 ),
               ],
             ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: SwitchListTile(
+            secondary: const Icon(Icons.notifications_active_rounded),
+            title: const Text('Notifications'),
+            subtitle: Text(
+              _notificationsEnabled
+                  ? 'Alertes activées'
+                  : 'Alertes désactivées',
+            ),
+            value: _notificationsEnabled,
+            onChanged: _setNotifications,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Langue',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 12),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(
+                      value: 'fr',
+                      label: Text('Français'),
+                      icon: Icon(Icons.language_rounded),
+                    ),
+                    ButtonSegment(
+                      value: 'en',
+                      label: Text('English'),
+                      icon: Icon(Icons.translate_rounded),
+                    ),
+                  ],
+                  selected: {_language},
+                  onSelectionChanged: (values) => _setLanguage(values.first),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.code_rounded),
+            title: const Text('Projet GitHub'),
+            subtitle: const Text('github.com/Romed1400/BinConnect'),
+            trailing: const Icon(Icons.open_in_new_rounded),
+            onTap: _openGitHub,
           ),
         ),
       ],

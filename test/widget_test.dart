@@ -55,5 +55,8 @@ void main() {
     await tester.tap(find.text('Paramètres').last);
     await tester.pump();
     expect(find.text('Thème'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Langue'), findsOneWidget);
+    expect(find.text('Projet GitHub'), findsOneWidget);
   });
 }

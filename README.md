@@ -60,6 +60,16 @@ Dans `Paramètres`, choisissez :
 
 Le thème et les historiques sont enregistrés sur l'appareil.
 
+## Notifications et langue
+
+Dans `Paramètres`, vous pouvez :
+
+- activer ou désactiver les notifications d'alerte ;
+- choisir Français ou English ;
+- ouvrir directement le dépôt GitHub du projet.
+
+Les choix de notifications et de langue sont enregistrés localement.
+
 ## Prérequis selon la plateforme
 
 ### Pour utiliser les fichiers publiés
