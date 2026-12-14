@@ -30,7 +30,7 @@ La dernière release GitHub contient les fichiers suivants :
 - `BinConnect-Web.zip` : site Web statique à héberger.
 
 Les releases sont créées automatiquement pour les tags commençant par `v`,
-par exemple `v1.0.4`. Toutes les releases sont disponibles gratuitement
+par exemple `v1.0.5`. Toutes les releases sont disponibles gratuitement
 sur [GitHub Releases](https://github.com/Romed1400/BinConnect/releases).
 
 > Petit rappel : ce projet est créé avec l'aide d'une intelligence
@@ -145,6 +145,110 @@ Téléchargements\BinConnect-Windows\BinConnect.exe
 - `web/` : ressources Web.
 - `windows/python/esp32_bridge.py` : pont HTTP Python facultatif.
 - `.github/workflows/flutter.yml` : analyse, tests et compilation Web.
+
+## Lancer BinConnect sur chaque système
+
+### Android
+
+Depuis une installation publiée :
+
+1. Téléchargez `BinConnect-Android.apk`.
+2. Placez-le dans Téléchargements.
+3. Ouvrez-le avec l'application Fichiers.
+4. Autorisez l'installation inconnue pour cette application.
+5. Appuyez sur `Installer`, puis ouvrez BinConnect.
+
+Depuis les sources :
+
+```powershell
+cd /chemin/vers/BinConnect
+flutter pub get
+flutter run -d android
+```
+
+### Windows
+
+Depuis une release :
+
+1. Téléchargez `BinConnect-Windows.zip`.
+2. Extrayez l'archive dans Téléchargements.
+3. Ouvrez le dossier `BinConnect-Windows`.
+4. Double-cliquez sur `BinConnect.exe`.
+
+Depuis les sources :
+
+```powershell
+cd /chemin/vers/BinConnect
+flutter pub get
+flutter run -d windows
+```
+
+### Web
+
+Depuis une release :
+
+```powershell
+cd "$env:USERPROFILE\Downloads\BinConnect-Web"
+py -3 -m http.server 8090
+```
+
+Depuis les sources :
+
+```powershell
+cd /chemin/vers/BinConnect
+flutter pub get
+flutter run -d chrome
+```
+
+### Linux
+
+Depuis une release :
+
+```bash
+cd ~/Downloads
+unzip BinConnect-Linux.zip -d BinConnect-Linux
+cd BinConnect-Linux/bundle
+chmod +x binconnect
+./binconnect
+```
+
+Depuis les sources :
+
+```bash
+cd /chemin/vers/BinConnect
+flutter pub get
+flutter run -d linux
+```
+
+### macOS
+
+Depuis une release :
+
+```bash
+cd ~/Downloads
+unzip BinConnect-macOS.zip
+open BinConnect.app
+```
+
+Depuis les sources :
+
+```bash
+cd /chemin/vers/BinConnect
+flutter pub get
+flutter run -d macos
+```
+
+### iOS
+
+iOS ne peut pas être construit ni lancé depuis Windows.
+Il faut un Mac avec Xcode :
+
+```bash
+cd /chemin/vers/BinConnect
+flutter pub get
+open ios/Runner.xcworkspace
+flutter run -d ios
+```
 
 > **Sécurité du réseau** : la communication Wi-Fi proposée dans
 > l'exemple utilise HTTP en clair. Pour une utilisation professionnelle,
@@ -283,7 +387,7 @@ Pour utiliser le pont Python :
 py -3 windows/python/esp32_bridge.py --esp32 <adresse-ip-affichée-sur-votre-ESP32> --port 8088
 ```
 
-Le lanceur est disponible dans `windows/python/start_bridge.bat`.
+Le lanceur se trouve dans `windows/python/start_bridge.bat`.
 
 ### Web
 
