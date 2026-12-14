@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 const String _bleServiceUuid = '0000ffe0-0000-1000-8000-00805f9b34fb';
 const String _bleStatusUuid = '0000ffe1-0000-1000-8000-00805f9b34fb';
@@ -16,14 +17,41 @@ Future<void> main() async {
   runApp(const SmartBinApp());
 }
 
-class SmartBinApp extends StatelessWidget {
+class SmartBinApp extends StatefulWidget {
   const SmartBinApp({super.key});
+
+  @override
+  State<SmartBinApp> createState() => _SmartBinAppState();
+}
+
+class _SmartBinAppState extends State<SmartBinApp> {
+  ThemeMode _themeMode = ThemeMode.system;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTheme();
+  }
+
+  Future<void> _loadTheme() async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString('themeMode') ?? 'system';
+    if (!mounted) return;
+    setState(() {
+      _themeMode = saved == 'dark'
+          ? ThemeMode.dark
+          : saved == 'light'
+          ? ThemeMode.light
+          : ThemeMode.system;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'BinConnect',
       debugShowCheckedModeBanner: false,
+      themeMode: _themeMode,
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
@@ -45,13 +73,57 @@ class SmartBinApp extends StatelessWidget {
           margin: EdgeInsets.zero,
         ),
       ),
-      home: const DashboardPage(),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF101820),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF144776),
+          brightness: Brightness.dark,
+        ),
+        cardTheme: const CardThemeData(
+          color: Color(0xFF182630),
+          elevation: 0,
+          margin: EdgeInsets.zero,
+        ),
+      ),
+      home: DashboardPage(
+        onThemeChanged: (mode) => setState(() => _themeMode = mode),
+      ),
     );
   }
 }
 
+class BinAlert {
+  const BinAlert({
+    required this.title,
+    required this.message,
+    required this.createdAt,
+  });
+
+  final String title;
+  final String message;
+  final DateTime createdAt;
+
+  Map<String, dynamic> toJson() => {
+    'title': title,
+    'message': message,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory BinAlert.fromJson(Map<String, dynamic> json) => BinAlert(
+    title: json['title']?.toString() ?? 'Alerte',
+    message: json['message']?.toString() ?? '',
+    createdAt:
+        DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
+        DateTime.now(),
+  );
+}
+
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+  const DashboardPage({super.key, required this.onThemeChanged});
+
+  final ValueChanged<ThemeMode> onThemeChanged;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -76,10 +148,18 @@ class _DashboardPageState extends State<DashboardPage> {
   String _lastUpdate = 'À l\'instant';
   bool _fullAlertShown = false;
   final List<int> _history = [42, 48, 51, 55, 57, 62, 68];
+  int _selectedPage = 0;
+  int _lidOpenCount = 0;
+  Duration _timeTo80 = Duration.zero;
+  DateTime? _fillStartTime;
+  bool _alert80Shown = false;
+  final List<DateTime> _lidOpenEvents = [];
+  final List<BinAlert> _alertEvents = [];
 
   @override
   void initState() {
     super.initState();
+    _loadHistory();
     _startDemo();
   }
 
@@ -93,6 +173,87 @@ class _DashboardPageState extends State<DashboardPage> {
     super.dispose();
   }
 
+  Future<void> _loadHistory() async {
+    final preferences = await SharedPreferences.getInstance();
+    final lidEvents = preferences.getStringList('lidOpenEvents') ?? [];
+    final alertEvents = preferences.getStringList('alertEvents') ?? [];
+    final timeSeconds = preferences.getInt('timeTo80Seconds') ?? 0;
+    final fillStartIso = preferences.getString('fillStartTime');
+
+    if (!mounted) return;
+    setState(() {
+      _lidOpenCount = preferences.getInt('lidOpenCount') ?? lidEvents.length;
+      _lidOpenEvents
+        ..clear()
+        ..addAll(
+          lidEvents.map(DateTime.tryParse).whereType<DateTime>().toList(),
+        );
+      _alertEvents
+        ..clear()
+        ..addAll(
+          alertEvents.map((value) {
+            try {
+              return BinAlert.fromJson(
+                jsonDecode(value) as Map<String, dynamic>,
+              );
+            } catch (_) {
+              return null;
+            }
+          }).whereType<BinAlert>(),
+        );
+      _timeTo80 = Duration(seconds: timeSeconds);
+      _fillStartTime = fillStartIso == null
+          ? null
+          : DateTime.tryParse(fillStartIso);
+    });
+  }
+
+  Future<void> _saveHistory() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt('lidOpenCount', _lidOpenCount);
+    await preferences.setStringList(
+      'lidOpenEvents',
+      _lidOpenEvents.map((date) => date.toIso8601String()).take(100).toList(),
+    );
+    await preferences.setStringList(
+      'alertEvents',
+      _alertEvents
+          .take(100)
+          .map((alert) => jsonEncode(alert.toJson()))
+          .toList(),
+    );
+    await preferences.setInt('timeTo80Seconds', _timeTo80.inSeconds);
+    await preferences.setString(
+      'fillStartTime',
+      (_fillStartTime ?? DateTime.now()).toIso8601String(),
+    );
+  }
+
+  void _updateFillHistory(int fillLevel) {
+    final now = DateTime.now();
+    if (fillLevel <= 5) {
+      _fillStartTime = now;
+      _timeTo80 = Duration.zero;
+    } else if (_fillStartTime == null && fillLevel > 5) {
+      _fillStartTime = now;
+    }
+    if (fillLevel >= 80 && _timeTo80 == Duration.zero) {
+      _timeTo80 = now.difference(_fillStartTime ?? now);
+      if (_timeTo80.isNegative) _timeTo80 = Duration.zero;
+    }
+  }
+
+  void _recordAlert(String title, String message) {
+    setState(() {
+      _alertEvents.insert(
+        0,
+        BinAlert(title: title, message: message, createdAt: DateTime.now()),
+      );
+      if (_alertEvents.length > 100) _alertEvents.removeLast();
+    });
+    _saveHistory();
+  }
+
   void _startDemo() {
     _demoTimer?.cancel();
     _demoTimer = Timer.periodic(const Duration(seconds: 4), (_) {
@@ -104,11 +265,18 @@ class _DashboardPageState extends State<DashboardPage> {
         );
         _liters = (_fillLevel / 100 * _capacityLiters);
         _battery = (_battery - (Random().nextInt(2))).clamp(20, 100);
-        _lidOpen = Random().nextInt(6) == 0;
+        final nextLidOpen = Random().nextInt(6) == 0;
+        if (nextLidOpen && !_lidOpen) {
+          _lidOpenCount++;
+          _lidOpenEvents.insert(0, DateTime.now());
+        }
+        _lidOpen = nextLidOpen;
         _lastUpdate = _formatUpdateTime();
         _history.removeAt(0);
         _history.add(_fillLevel);
+        _updateFillHistory(_fillLevel);
       });
+      _saveHistory();
       _checkFullAlert();
     });
   }
@@ -159,10 +327,15 @@ class _DashboardPageState extends State<DashboardPage> {
           'volumeLiters',
           'volume',
         ], _fillLevel / 100 * _capacityLiters);
-        _lidOpen =
+        final lidOpen =
             data['lidOpen'] == true ||
             data['lid'] == 'open' ||
             data['lid'] == true;
+        if (!_lidOpen && lidOpen) {
+          _lidOpenCount++;
+          _lidOpenEvents.insert(0, DateTime.now());
+        }
+        _lidOpen = lidOpen;
         _battery = _readInt(data, ['battery'], 100).clamp(0, 100);
         _esp32Address = baseUrl;
         _isDemo = false;
@@ -170,7 +343,9 @@ class _DashboardPageState extends State<DashboardPage> {
         _lastUpdate = _formatUpdateTime();
         _history.removeAt(0);
         _history.add(_fillLevel);
+        _updateFillHistory(_fillLevel);
       });
+      _saveHistory();
 
       _demoTimer?.cancel();
       _pollTimer?.cancel();
@@ -219,16 +394,23 @@ class _DashboardPageState extends State<DashboardPage> {
           'volumeLiters',
           'volume',
         ], _fillLevel / 100 * _capacityLiters);
-        _lidOpen =
+        final lidOpen =
             data['lidOpen'] == true ||
             data['lid'] == 'open' ||
             data['lid'] == true;
+        if (!_lidOpen && lidOpen) {
+          _lidOpenCount++;
+          _lidOpenEvents.insert(0, DateTime.now());
+        }
+        _lidOpen = lidOpen;
         _battery = _readInt(data, ['battery'], _battery).clamp(0, 100);
         _isConnected = true;
         _lastUpdate = _formatUpdateTime();
         _history.removeAt(0);
         _history.add(_fillLevel);
+        _updateFillHistory(_fillLevel);
       });
+      _saveHistory();
       _checkFullAlert();
     } catch (_) {
       if (mounted) {
@@ -291,7 +473,16 @@ class _DashboardPageState extends State<DashboardPage> {
           utf8.encode(open ? 'OPEN' : 'CLOSE'),
           withoutResponse: false,
         );
-        if (mounted) setState(() => _lidOpen = open);
+        if (mounted) {
+          setState(() {
+            if (open && !_lidOpen) {
+              _lidOpenCount++;
+              _lidOpenEvents.insert(0, DateTime.now());
+            }
+            _lidOpen = open;
+          });
+          _saveHistory();
+        }
       } catch (error) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -309,7 +500,14 @@ class _DashboardPageState extends State<DashboardPage> {
       return;
     }
     if (_esp32Address.isEmpty || !_isConnected) {
-      setState(() => _lidOpen = open);
+      setState(() {
+        if (open && !_lidOpen) {
+          _lidOpenCount++;
+          _lidOpenEvents.insert(0, DateTime.now());
+        }
+        _lidOpen = open;
+      });
+      _saveHistory();
       return;
     }
 
@@ -321,7 +519,14 @@ class _DashboardPageState extends State<DashboardPage> {
       if (response.statusCode != 200) {
         throw Exception('Code ${response.statusCode}');
       }
-      setState(() => _lidOpen = open);
+      setState(() {
+        if (open && !_lidOpen) {
+          _lidOpenCount++;
+          _lidOpenEvents.insert(0, DateTime.now());
+        }
+        _lidOpen = open;
+      });
+      _saveHistory();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -337,8 +542,48 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   void _checkFullAlert() {
+    if (_fillLevel >= 80 && !_alert80Shown) {
+      _alert80Shown = true;
+      _updateFillHistory(_fillLevel);
+      _recordAlert(
+        'Poubelle à 80 %',
+        'La poubelle a atteint 80 % de remplissage.',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFF8A651E),
+            duration: const Duration(seconds: 6),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            content: const Row(
+              children: [
+                Icon(Icons.notifications_active_rounded, color: Colors.white),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Poubelle remplie à 80 %',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    } else if (_fillLevel < 75) {
+      _alert80Shown = false;
+    }
+
     if (_fillLevel >= 90 && !_fullAlertShown) {
       _fullAlertShown = true;
+      _recordAlert(
+        'Poubelle presque pleine',
+        'Le seuil critique de 90 % est atteint.',
+      );
       if (mounted) {
         _showFullNotification();
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -516,16 +761,23 @@ class _DashboardPageState extends State<DashboardPage> {
           'volumeLiters',
           'volume',
         ], _fillLevel / 100 * _capacityLiters);
-        _lidOpen =
+        final lidOpen =
             data['lidOpen'] == true ||
             data['lid'] == 'open' ||
             data['lid'] == true;
+        if (!_lidOpen && lidOpen) {
+          _lidOpenCount++;
+          _lidOpenEvents.insert(0, DateTime.now());
+        }
+        _lidOpen = lidOpen;
         _battery = _readInt(data, ['battery'], _battery).clamp(0, 100);
         _isConnected = true;
         _lastUpdate = _formatUpdateTime();
         _history.removeAt(0);
         _history.add(_fillLevel);
+        _updateFillHistory(_fillLevel);
       });
+      _saveHistory();
       _checkFullAlert();
     } catch (_) {
       if (mounted) {
@@ -702,6 +954,35 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
+  Widget _buildSelectedPage(bool isWide) {
+    if (_selectedPage == 1) {
+      return _HistoryPage(
+        lidOpenCount: _lidOpenCount,
+        lidOpenEvents: _lidOpenEvents,
+        timeTo80: _timeTo80,
+      );
+    }
+    if (_selectedPage == 2) {
+      return _AlertsPage(alertEvents: _alertEvents);
+    }
+    if (_selectedPage == 3) {
+      return _SettingsPage(onThemeChanged: widget.onThemeChanged);
+    }
+    return _DashboardContent(
+      fillLevel: _fillLevel,
+      liters: _liters,
+      capacityLiters: _capacityLiters,
+      lidOpen: _lidOpen,
+      lidBusy: _lidBusy,
+      battery: _battery,
+      history: _history,
+      lastUpdate: _lastUpdate,
+      isWide: isWide,
+      onConnect: _openConnectionSheet,
+      onSetLid: _setLid,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.sizeOf(context).width >= 900;
@@ -709,7 +990,12 @@ class _DashboardPageState extends State<DashboardPage> {
       backgroundColor: const Color(0xFFF5F7F6),
       body: Row(
         children: [
-          if (isWide) _Sidebar(onConnect: _openConnectionSheet),
+          if (isWide)
+            _Sidebar(
+              onConnect: _openConnectionSheet,
+              selectedPage: _selectedPage,
+              onSelected: (page) => setState(() => _selectedPage = page),
+            ),
           Expanded(
             child: SafeArea(
               child: Column(
@@ -730,19 +1016,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       child: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 1180),
-                          child: _DashboardContent(
-                            fillLevel: _fillLevel,
-                            liters: _liters,
-                            capacityLiters: _capacityLiters,
-                            lidOpen: _lidOpen,
-                            lidBusy: _lidBusy,
-                            battery: _battery,
-                            history: _history,
-                            lastUpdate: _lastUpdate,
-                            isWide: isWide,
-                            onConnect: _openConnectionSheet,
-                            onSetLid: _setLid,
-                          ),
+                          child: _buildSelectedPage(isWide),
                         ),
                       ),
                     ),
@@ -755,15 +1029,25 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
       bottomNavigationBar: isWide
           ? null
-          : _BottomNav(onConnect: _openConnectionSheet),
+          : _BottomNav(
+              selectedPage: _selectedPage,
+              onSelected: (page) => setState(() => _selectedPage = page),
+              onConnect: _openConnectionSheet,
+            ),
     );
   }
 }
 
 class _Sidebar extends StatelessWidget {
-  const _Sidebar({required this.onConnect});
+  const _Sidebar({
+    required this.onConnect,
+    required this.selectedPage,
+    required this.onSelected,
+  });
 
   final VoidCallback onConnect;
+  final int selectedPage;
+  final ValueChanged<int> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -799,11 +1083,27 @@ class _Sidebar extends StatelessWidget {
           _NavItem(
             icon: Icons.grid_view_rounded,
             label: 'Tableau de bord',
-            active: true,
+            active: selectedPage == 0,
+            onTap: () => onSelected(0),
           ),
-          _NavItem(icon: Icons.history_rounded, label: 'Historique'),
-          _NavItem(icon: Icons.notifications_none_rounded, label: 'Alertes'),
-          _NavItem(icon: Icons.settings_outlined, label: 'Paramètres'),
+          _NavItem(
+            icon: Icons.history_rounded,
+            label: 'Historique',
+            active: selectedPage == 1,
+            onTap: () => onSelected(1),
+          ),
+          _NavItem(
+            icon: Icons.notifications_none_rounded,
+            label: 'Alertes',
+            active: selectedPage == 2,
+            onTap: () => onSelected(2),
+          ),
+          _NavItem(
+            icon: Icons.settings_outlined,
+            label: 'Paramètres',
+            active: selectedPage == 3,
+            onTap: () => onSelected(3),
+          ),
           const Spacer(),
           TextButton.icon(
             onPressed: onConnect,
@@ -829,42 +1129,48 @@ class _NavItem extends StatelessWidget {
     required this.icon,
     required this.label,
     this.active = false,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final bool active;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: active ? const Color(0xFF1D568A) : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 20,
-            color: active ? const Color(0xFF9CB8D1) : const Color(0xFF9FB0AA),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: active ? Colors.white : const Color(0xFFBCC8C3),
-                fontSize: 13,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFF1D568A) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: active ? const Color(0xFF9CB8D1) : const Color(0xFF9FB0AA),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: active ? Colors.white : const Color(0xFFBCC8C3),
+                  fontSize: 13,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1684,9 +1990,15 @@ class _SummaryRow extends StatelessWidget {
 }
 
 class _BottomNav extends StatelessWidget {
-  const _BottomNav({required this.onConnect});
+  const _BottomNav({
+    required this.onConnect,
+    required this.selectedPage,
+    required this.onSelected,
+  });
 
   final VoidCallback onConnect;
+  final int selectedPage;
+  final ValueChanged<int> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -1695,7 +2007,8 @@ class _BottomNav extends StatelessWidget {
       elevation: 0,
       backgroundColor: Colors.white,
       indicatorColor: const Color(0xFFE8F1ED),
-      selectedIndex: 0,
+      selectedIndex: selectedPage,
+      onDestinationSelected: onSelected,
       destinations: [
         const NavigationDestination(
           icon: Icon(Icons.grid_view_outlined),
@@ -1706,16 +2019,310 @@ class _BottomNav extends StatelessWidget {
           icon: Icon(Icons.history_rounded),
           label: 'Historique',
         ),
-        NavigationDestination(
-          icon: IconButton(
-            onPressed: onConnect,
-            icon: const Icon(Icons.add_circle_outline_rounded),
-          ),
-          label: 'Connecter',
+        const NavigationDestination(
+          icon: Icon(Icons.notifications_none_rounded),
+          label: 'Alertes',
         ),
         const NavigationDestination(
           icon: Icon(Icons.settings_outlined),
           label: 'Réglages',
+        ),
+      ],
+    );
+  }
+}
+
+class _HistoryPage extends StatelessWidget {
+  const _HistoryPage({
+    required this.lidOpenCount,
+    required this.lidOpenEvents,
+    required this.timeTo80,
+  });
+
+  final int lidOpenCount;
+  final List<DateTime> lidOpenEvents;
+  final Duration timeTo80;
+
+  String _formatDuration(Duration duration) {
+    if (duration == Duration.zero) return 'En cours';
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60);
+    if (hours > 0) return '$hours h $minutes min';
+    return '$minutes min';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Historique',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 14,
+          runSpacing: 14,
+          children: [
+            SizedBox(
+              width: 260,
+              child: _HistoryMetric(
+                icon: Icons.lock_open_rounded,
+                title: 'Ouvertures totales',
+                value: '$lidOpenCount',
+                color: const Color(0xFF144776),
+              ),
+            ),
+            SizedBox(
+              width: 260,
+              child: _HistoryMetric(
+                icon: Icons.speed_rounded,
+                title: 'Temps jusqu’à 80 %',
+                value: _formatDuration(timeTo80),
+                color: const Color(0xFFC18A24),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        const Text(
+          'Dernières ouvertures',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        if (lidOpenEvents.isEmpty)
+          const _EmptyHistory(
+            icon: Icons.lock_open_rounded,
+            text: 'Aucune ouverture enregistrée',
+          )
+        else
+          ...lidOpenEvents
+              .take(30)
+              .map(
+                (date) => Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFEAF1F7),
+                      foregroundColor: Color(0xFF144776),
+                      child: Icon(Icons.lock_open_rounded),
+                    ),
+                    title: const Text('Couvercle ouvert'),
+                    subtitle: Text(
+                      '${date.day.toString().padLeft(2, '0')}/'
+                      '${date.month.toString().padLeft(2, '0')}/'
+                      '${date.year} à '
+                      '${date.hour.toString().padLeft(2, '0')}:'
+                      '${date.minute.toString().padLeft(2, '0')}',
+                    ),
+                  ),
+                ),
+              ),
+      ],
+    );
+  }
+}
+
+class _HistoryMetric extends StatelessWidget {
+  const _HistoryMetric({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String title;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 150,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE6EBE8)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color),
+          const Spacer(),
+          Text(title, style: const TextStyle(color: Color(0xFF68756F))),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AlertsPage extends StatelessWidget {
+  const _AlertsPage({required this.alertEvents});
+
+  final List<BinAlert> alertEvents;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Alertes',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 16),
+        if (alertEvents.isEmpty)
+          const _EmptyHistory(
+            icon: Icons.notifications_none_rounded,
+            text: 'Aucune notification enregistrée',
+          )
+        else
+          ...alertEvents
+              .take(50)
+              .map(
+                (alert) => Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFFFF4DB),
+                      foregroundColor: Color(0xFFC18A24),
+                      child: Icon(Icons.notifications_active_rounded),
+                    ),
+                    title: Text(alert.title),
+                    subtitle: Text(
+                      '${alert.message}\n'
+                      '${alert.createdAt.day.toString().padLeft(2, '0')}/'
+                      '${alert.createdAt.month.toString().padLeft(2, '0')}/'
+                      '${alert.createdAt.year} à '
+                      '${alert.createdAt.hour.toString().padLeft(2, '0')}:'
+                      '${alert.createdAt.minute.toString().padLeft(2, '0')}',
+                    ),
+                  ),
+                ),
+              ),
+      ],
+    );
+  }
+}
+
+class _EmptyHistory extends StatelessWidget {
+  const _EmptyHistory({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE6EBE8)),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, size: 34, color: const Color(0xFF98A49F)),
+          const SizedBox(height: 10),
+          Text(text, style: const TextStyle(color: Color(0xFF68756F))),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsPage extends StatefulWidget {
+  const _SettingsPage({required this.onThemeChanged});
+
+  final ValueChanged<ThemeMode> onThemeChanged;
+
+  @override
+  State<_SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<_SettingsPage> {
+  String _theme = 'system';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTheme();
+  }
+
+  Future<void> _loadTheme() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _theme = preferences.getString('themeMode') ?? 'system';
+    });
+  }
+
+  Future<void> _setTheme(String mode) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('themeMode', mode);
+    if (!mounted) return;
+    setState(() => _theme = mode);
+    widget.onThemeChanged(
+      mode == 'dark'
+          ? ThemeMode.dark
+          : mode == 'light'
+          ? ThemeMode.light
+          : ThemeMode.system,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Paramètres',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Thème',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 12),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(
+                      value: 'light',
+                      label: Text('Clair'),
+                      icon: Icon(Icons.light_mode_rounded),
+                    ),
+                    ButtonSegment(
+                      value: 'dark',
+                      label: Text('Sombre'),
+                      icon: Icon(Icons.dark_mode_rounded),
+                    ),
+                    ButtonSegment(
+                      value: 'system',
+                      label: Text('Auto'),
+                      icon: Icon(Icons.brightness_auto_rounded),
+                    ),
+                  ],
+                  selected: {_theme},
+                  onSelectionChanged: (values) => _setTheme(values.first),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );

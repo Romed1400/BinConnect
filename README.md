@@ -39,6 +39,27 @@ sur [GitHub Releases](https://github.com/Romed1400/BinConnect/releases).
 > modifier et reconstruire BinConnect gratuitement avec les outils open source
 > indiqués dans ce README.
 
+## Historique et alertes
+
+- `Historique` affiche le nombre total d'ouvertures du couvercle.
+- Chaque ouverture réelle détectée ou commandée est enregistrée localement.
+- `Temps jusqu’à 80 %` mesure le temps écoulé entre un faible remplissage
+  et la première détection du seuil de 80 % pour le cycle actuel.
+- `Alertes` conserve les notifications locales de seuil atteintes.
+- Une notification de type bannière est affichée à 80 %.
+- Une nouvelle alerte à 80 % apparaît une seule fois par cycle ;
+  elle se réarme lorsque le remplissage redescend sous 75 %.
+
+## Mode d'affichage
+
+Dans `Paramètres`, choisissez :
+
+- `Clair` : thème blanc.
+- `Sombre` : thème sombre.
+- `Auto` : thème automatique selon le système.
+
+Le thème et les historiques sont enregistrés sur l'appareil.
+
 ## Prérequis selon la plateforme
 
 ### Pour utiliser les fichiers publiés
