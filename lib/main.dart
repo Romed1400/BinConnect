@@ -170,6 +170,32 @@ class BinAlert {
   );
 }
 
+Future<void> _confirmClear(
+  BuildContext context,
+  String title,
+  String message,
+  VoidCallback onConfirm,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: Text(tr(context, 'Annuler', 'Cancel')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(tr(context, 'Supprimer', 'Clear')),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) onConfirm();
+}
+
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
     super.key,
@@ -311,6 +337,26 @@ class _DashboardPageState extends State<DashboardPage> {
       if (_alertEvents.length > 100) _alertEvents.removeLast();
     });
     _saveHistory();
+  }
+
+  Future<void> _clearHistory() async {
+    final preferences = await SharedPreferences.getInstance();
+    setState(() {
+      _lidOpenCount = 0;
+      _lidOpenEvents.clear();
+      _timeTo80 = Duration.zero;
+      _fillStartTime = null;
+    });
+    await preferences.remove('lidOpenCount');
+    await preferences.remove('lidOpenEvents');
+    await preferences.remove('timeTo80Seconds');
+    await preferences.remove('fillStartTime');
+  }
+
+  Future<void> _clearAlerts() async {
+    final preferences = await SharedPreferences.getInstance();
+    setState(() => _alertEvents.clear());
+    await preferences.remove('alertEvents');
   }
 
   Future<void> _connectToEsp32([BuildContext? sheetContext]) async {
@@ -926,10 +972,11 @@ class _DashboardPageState extends State<DashboardPage> {
         lidOpenCount: _lidOpenCount,
         lidOpenEvents: _lidOpenEvents,
         timeTo80: _timeTo80,
+        onClear: _clearHistory,
       );
     }
     if (_selectedPage == 2) {
-      return _AlertsPage(alertEvents: _alertEvents);
+      return _AlertsPage(alertEvents: _alertEvents, onClear: _clearAlerts);
     }
     if (_selectedPage == 3) {
       return _SettingsPage(
@@ -1918,11 +1965,13 @@ class _HistoryPage extends StatelessWidget {
     required this.lidOpenCount,
     required this.lidOpenEvents,
     required this.timeTo80,
+    required this.onClear,
   });
 
   final int lidOpenCount;
   final List<DateTime> lidOpenEvents;
   final Duration timeTo80;
+  final VoidCallback onClear;
 
   String _formatDuration(Duration duration) {
     if (duration == Duration.zero) return 'En cours';
@@ -1937,9 +1986,34 @@ class _HistoryPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr(context, 'Historique', 'History'),
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                tr(context, 'Historique', 'History'),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: lidOpenEvents.isEmpty && lidOpenCount == 0
+                  ? null
+                  : () => _confirmClear(
+                      context,
+                      tr(context, 'Supprimer l’historique', 'Clear history'),
+                      tr(
+                        context,
+                        'Toutes les ouvertures et mesures seront supprimées.',
+                        'All openings and measurements will be deleted.',
+                      ),
+                      onClear,
+                    ),
+              icon: const Icon(Icons.delete_outline_rounded),
+              label: Text(tr(context, 'Supprimer', 'Clear')),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         Wrap(
@@ -2049,18 +2123,48 @@ class _HistoryMetric extends StatelessWidget {
 }
 
 class _AlertsPage extends StatelessWidget {
-  const _AlertsPage({required this.alertEvents});
+  const _AlertsPage({required this.alertEvents, required this.onClear});
 
   final List<BinAlert> alertEvents;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr(context, 'Alertes', 'Alerts'),
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                tr(context, 'Alertes', 'Alerts'),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: alertEvents.isEmpty
+                  ? null
+                  : () => _confirmClear(
+                      context,
+                      tr(
+                        context,
+                        'Supprimer les notifications',
+                        'Clear notifications',
+                      ),
+                      tr(
+                        context,
+                        'Toutes les notifications enregistrées seront supprimées.',
+                        'All recorded notifications will be deleted.',
+                      ),
+                      onClear,
+                    ),
+              icon: const Icon(Icons.delete_sweep_outlined),
+              label: Text(tr(context, 'Supprimer', 'Clear')),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         if (alertEvents.isEmpty)

@@ -68,6 +68,9 @@ sur [GitHub Releases](https://github.com/Romed1400/BinConnect/releases).
   elle se réarme lorsque le remplissage redescend sous 75 %.
 - Les alertes peuvent être activées ou désactivées depuis Paramètres.
 - Les notifications affichées sont des bannières locales dans l'application.
+- Depuis `Historique`, le bouton `Supprimer` efface les ouvertures et les mesures.
+- Depuis `Alertes`, le bouton `Supprimer` efface les notifications enregistrées.
+- Les suppressions demandent une confirmation.
 
 ## Mode d'affichage
 
