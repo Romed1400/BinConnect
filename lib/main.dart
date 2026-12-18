@@ -1,22 +1,31 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
+import 'dart:io';
 
 // ignore_for_file: deprecated_member_use
+import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:local_notifier/local_notifier.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const String _bleServiceUuid = '0000ffe0-0000-1000-8000-00805f9b34fb';
 const String _bleStatusUuid = '0000ffe1-0000-1000-8000-00805f9b34fb';
-const String _bleLidUuid = '0000ffe2-0000-1000-8000-00805f9b34fb';
+const MethodChannel _notificationChannel = MethodChannel(
+  'binconnect/notifications',
+);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    await localNotifier.setup(appName: 'BinConnect');
+  }
   runApp(const SmartBinApp());
 }
 
@@ -177,20 +186,15 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   Timer? _pollTimer;
-  Timer? _demoTimer;
   StreamSubscription<List<ScanResult>>? _bleScanSubscription;
   BluetoothDevice? _bleDevice;
-  BluetoothCharacteristic? _bleLidCharacteristic;
   final List<ScanResult> _bleResults = [];
   String _esp32Address = '';
-  bool _isDemo = true;
   bool _isConnected = false;
   bool _lidOpen = false;
-  bool _lidBusy = false;
   int _fillLevel = 68;
   double _liters = 40.8;
   double _capacityLiters = 60;
-  int _battery = 82;
   String _lastUpdate = 'À l\'instant';
   bool _fullAlertShown = false;
   final List<int> _history = [42, 48, 51, 55, 57, 62, 68];
@@ -207,13 +211,19 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     _loadHistory();
-    _startDemo();
+    _requestNotificationPermission();
+  }
+
+  Future<void> _requestNotificationPermission() async {
+    if (kIsWeb) return;
+    if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
+      await Permission.notification.request();
+    }
   }
 
   @override
   void dispose() {
     _pollTimer?.cancel();
-    _demoTimer?.cancel();
     _bleScanSubscription?.cancel();
     _bleDevice?.disconnect();
     FlutterBluePlus.stopScan();
@@ -303,33 +313,6 @@ class _DashboardPageState extends State<DashboardPage> {
     _saveHistory();
   }
 
-  void _startDemo() {
-    _demoTimer?.cancel();
-    _demoTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!mounted || !_isDemo) return;
-      setState(() {
-        _fillLevel = (_fillLevel + (Random().nextBool() ? 1 : -1)).clamp(
-          35,
-          92,
-        );
-        _liters = (_fillLevel / 100 * _capacityLiters);
-        _battery = (_battery - (Random().nextInt(2))).clamp(20, 100);
-        final nextLidOpen = Random().nextInt(6) == 0;
-        if (nextLidOpen && !_lidOpen) {
-          _lidOpenCount++;
-          _lidOpenEvents.insert(0, DateTime.now());
-        }
-        _lidOpen = nextLidOpen;
-        _lastUpdate = _formatUpdateTime();
-        _history.removeAt(0);
-        _history.add(_fillLevel);
-        _updateFillHistory(_fillLevel);
-      });
-      _saveHistory();
-      _checkFullAlert();
-    });
-  }
-
   Future<void> _connectToEsp32([BuildContext? sheetContext]) async {
     final address = _esp32Address.trim();
     if (address.isEmpty) return;
@@ -385,9 +368,7 @@ class _DashboardPageState extends State<DashboardPage> {
           _lidOpenEvents.insert(0, DateTime.now());
         }
         _lidOpen = lidOpen;
-        _battery = _readInt(data, ['battery'], 100).clamp(0, 100);
         _esp32Address = baseUrl;
-        _isDemo = false;
         _isConnected = true;
         _lastUpdate = _formatUpdateTime();
         _history.removeAt(0);
@@ -396,7 +377,6 @@ class _DashboardPageState extends State<DashboardPage> {
       });
       _saveHistory();
 
-      _demoTimer?.cancel();
       _pollTimer?.cancel();
       _pollTimer = Timer.periodic(
         const Duration(seconds: 5),
@@ -452,7 +432,6 @@ class _DashboardPageState extends State<DashboardPage> {
           _lidOpenEvents.insert(0, DateTime.now());
         }
         _lidOpen = lidOpen;
-        _battery = _readInt(data, ['battery'], _battery).clamp(0, 100);
         _isConnected = true;
         _lastUpdate = _formatUpdateTime();
         _history.removeAt(0);
@@ -510,83 +489,19 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _showFullNotification() async {
-    return;
-  }
-
-  Future<void> _setLid(bool open) async {
-    if (_lidBusy) return;
-    if (_bleDevice != null && _bleLidCharacteristic != null) {
-      setState(() => _lidBusy = true);
-      try {
-        await _bleLidCharacteristic!.write(
-          utf8.encode(open ? 'OPEN' : 'CLOSE'),
-          withoutResponse: false,
-        );
-        if (mounted) {
-          setState(() {
-            if (open && !_lidOpen) {
-              _lidOpenCount++;
-              _lidOpenEvents.insert(0, DateTime.now());
-            }
-            _lidOpen = open;
-          });
-          _saveHistory();
-        }
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Impossible de commander le couvercle par Bluetooth : $error',
-              ),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) setState(() => _lidBusy = false);
-      }
-      return;
-    }
-    if (_esp32Address.isEmpty || !_isConnected) {
-      setState(() {
-        if (open && !_lidOpen) {
-          _lidOpenCount++;
-          _lidOpenEvents.insert(0, DateTime.now());
-        }
-        _lidOpen = open;
+    if (!_notificationsEnabled || kIsWeb) return;
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final notification = LocalNotification(
+        title: 'BinConnect',
+        subtitle: 'Poubelle presque pleine',
+        body: 'La poubelle a atteint 80 % de remplissage.',
+      );
+      await notification.show();
+    } else if (Platform.isAndroid || Platform.isIOS) {
+      await _notificationChannel.invokeMethod('show', {
+        'title': 'BinConnect',
+        'body': 'La poubelle a atteint 80 % de remplissage.',
       });
-      _saveHistory();
-      return;
-    }
-
-    setState(() => _lidBusy = true);
-    try {
-      final response = await http
-          .post(Uri.parse('$_esp32Address/lid/${open ? 'open' : 'close'}'))
-          .timeout(const Duration(seconds: 5));
-      if (response.statusCode != 200) {
-        throw Exception('Code ${response.statusCode}');
-      }
-      setState(() {
-        if (open && !_lidOpen) {
-          _lidOpenCount++;
-          _lidOpenEvents.insert(0, DateTime.now());
-        }
-        _lidOpen = open;
-      });
-      _saveHistory();
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Impossible de commander le couvercle : $error'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _lidBusy = false);
     }
   }
 
@@ -742,14 +657,12 @@ class _DashboardPageState extends State<DashboardPage> {
       await result.device.connect(timeout: const Duration(seconds: 15));
       final services = await result.device.discoverServices();
       BluetoothCharacteristic? statusCharacteristic;
-      BluetoothCharacteristic? lidCharacteristic;
 
       for (final service in services) {
         if (service.uuid.str.toLowerCase() != _bleServiceUuid) continue;
         for (final characteristic in service.characteristics) {
           final uuid = characteristic.uuid.str.toLowerCase();
           if (uuid == _bleStatusUuid) statusCharacteristic = characteristic;
-          if (uuid == _bleLidUuid) lidCharacteristic = characteristic;
         }
       }
 
@@ -774,13 +687,10 @@ class _DashboardPageState extends State<DashboardPage> {
       if (!mounted) return;
       setState(() {
         _bleDevice = result.device;
-        _bleLidCharacteristic = lidCharacteristic;
-        _isDemo = false;
         _isConnected = true;
         _esp32Address =
             'Bluetooth : ${result.advertisementData.advName.isEmpty ? result.device.remoteId.str : result.advertisementData.advName}';
       });
-      _demoTimer?.cancel();
       _pollTimer?.cancel();
 
       if (sheetContext != null && sheetContext.mounted) {
@@ -827,7 +737,6 @@ class _DashboardPageState extends State<DashboardPage> {
           _lidOpenEvents.insert(0, DateTime.now());
         }
         _lidOpen = lidOpen;
-        _battery = _readInt(data, ['battery'], _battery).clamp(0, 100);
         _isConnected = true;
         _lastUpdate = _formatUpdateTime();
         _history.removeAt(0);
@@ -847,7 +756,7 @@ class _DashboardPageState extends State<DashboardPage> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -977,7 +886,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
                 child: const Text(
                   'L’ESP32 doit exposer une route GET /status avec :\n'
-                  '{"fill":68,"liters":40.8,"capacityLiters":60,"lidOpen":false,"battery":82}\n'
+                  '{"fill":68,"liters":40.8,"capacityLiters":60,"lidOpen":false}\n'
                   'Commandes du couvercle : POST /lid/open ou /lid/close',
                   style: TextStyle(
                     fontSize: 12,
@@ -1033,13 +942,10 @@ class _DashboardPageState extends State<DashboardPage> {
       liters: _liters,
       capacityLiters: _capacityLiters,
       lidOpen: _lidOpen,
-      lidBusy: _lidBusy,
-      battery: _battery,
       history: _history,
       lastUpdate: _lastUpdate,
       isWide: isWide,
       onConnect: _openConnectionSheet,
-      onSetLid: _setLid,
     );
   }
 
@@ -1047,7 +953,7 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F6),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Row(
         children: [
           if (isWide)
@@ -1061,7 +967,6 @@ class _DashboardPageState extends State<DashboardPage> {
               child: Column(
                 children: [
                   _TopBar(
-                    isDemo: _isDemo,
                     isConnected: _isConnected,
                     onConnect: _openConnectionSheet,
                   ),
@@ -1130,7 +1035,7 @@ class _Sidebar extends StatelessWidget {
                   'BinConnect',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: Theme.of(context).cardColor,
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
@@ -1237,13 +1142,8 @@ class _NavItem extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.isDemo,
-    required this.isConnected,
-    required this.onConnect,
-  });
+  const _TopBar({required this.isConnected, required this.onConnect});
 
-  final bool isDemo;
   final bool isConnected;
   final VoidCallback onConnect;
 
@@ -1290,11 +1190,9 @@ class _TopBar extends StatelessWidget {
             height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: isDemo
-                  ? const Color(0xFFFFF4DB)
-                  : (isConnected
-                        ? const Color(0xFFEAF1F7)
-                        : const Color(0xFFFDEAE5)),
+              color: isConnected
+                  ? const Color(0xFFEAF1F7)
+                  : const Color(0xFFFDEAE5),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -1304,28 +1202,22 @@ class _TopBar extends StatelessWidget {
                   height: 7,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: isDemo
-                        ? const Color(0xFFC18A24)
-                        : (isConnected
-                              ? const Color(0xFF144776)
-                              : const Color(0xFFC84B31)),
+                    color: isConnected
+                        ? const Color(0xFF144776)
+                        : const Color(0xFFC84B31),
                   ),
                 ),
                 const SizedBox(width: 7),
                 Text(
-                  isDemo
-                      ? tr(context, 'Démonstration', 'Demo')
-                      : (isConnected
-                            ? tr(context, 'En ligne', 'Online')
-                            : tr(context, 'Hors ligne', 'Offline')),
+                  isConnected
+                      ? tr(context, 'En ligne', 'Online')
+                      : tr(context, 'Hors ligne', 'Offline'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: isDemo
-                        ? const Color(0xFF8A651E)
-                        : (isConnected
-                              ? const Color(0xFF144776)
-                              : const Color(0xFFC84B31)),
+                    color: isConnected
+                        ? const Color(0xFF144776)
+                        : const Color(0xFFC84B31),
                   ),
                 ),
               ],
@@ -1335,7 +1227,7 @@ class _TopBar extends StatelessWidget {
           IconButton(
             onPressed: onConnect,
             style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
+              backgroundColor: Theme.of(context).cardColor,
               foregroundColor: const Color(0xFF526159),
             ),
             icon: const Icon(Icons.settings_outlined, size: 20),
@@ -1352,26 +1244,20 @@ class _DashboardContent extends StatelessWidget {
     required this.liters,
     required this.capacityLiters,
     required this.lidOpen,
-    required this.lidBusy,
-    required this.battery,
     required this.history,
     required this.lastUpdate,
     required this.isWide,
     required this.onConnect,
-    required this.onSetLid,
   });
 
   final int fillLevel;
   final double liters;
   final double capacityLiters;
   final bool lidOpen;
-  final bool lidBusy;
-  final int battery;
   final List<int> history;
   final String lastUpdate;
   final bool isWide;
   final VoidCallback onConnect;
-  final ValueChanged<bool> onSetLid;
 
   @override
   Widget build(BuildContext context) {
@@ -1412,29 +1298,8 @@ class _DashboardContent extends StatelessWidget {
                 background: lidOpen
                     ? const Color(0xFFFFF5DF)
                     : const Color(0xFFEAF1F7),
-                lidOpen: lidOpen,
-                lidBusy: lidBusy,
-                onSetLid: onSetLid,
               ),
             ),
-            if (isWide)
-              SizedBox(
-                width: 330,
-                child: _StatusCard(
-                  title: 'Batterie ESP32',
-                  value: '$battery%',
-                  subtitle: battery > 25
-                      ? 'Autonomie normale'
-                      : 'Recharge recommandée',
-                  icon: Icons.bolt_rounded,
-                  color: battery > 25
-                      ? const Color(0xFF144776)
-                      : const Color(0xFFC84B31),
-                  background: battery > 25
-                      ? const Color(0xFFEAF1F7)
-                      : const Color(0xFFFDEAE5),
-                ),
-              ),
           ],
         ),
         const SizedBox(height: 14),
@@ -1450,7 +1315,6 @@ class _DashboardContent extends StatelessWidget {
                     liters: liters,
                     capacityLiters: capacityLiters,
                     lidOpen: lidOpen,
-                    battery: battery,
                     lastUpdate: lastUpdate,
                     statusColor: statusColor,
                     statusText: statusText,
@@ -1469,7 +1333,6 @@ class _DashboardContent extends StatelessWidget {
                     liters: liters,
                     capacityLiters: capacityLiters,
                     lidOpen: lidOpen,
-                    battery: battery,
                     lastUpdate: lastUpdate,
                     statusColor: statusColor,
                     statusText: statusText,
@@ -1504,7 +1367,7 @@ class _FillCard extends StatelessWidget {
       height: 250,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFE6EBE8)),
       ),
@@ -1624,9 +1487,6 @@ class _StatusCard extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.background,
-    this.lidOpen,
-    this.lidBusy,
-    this.onSetLid,
   });
 
   final String title;
@@ -1635,9 +1495,6 @@ class _StatusCard extends StatelessWidget {
   final IconData icon;
   final Color color;
   final Color background;
-  final bool? lidOpen;
-  final bool? lidBusy;
-  final ValueChanged<bool>? onSetLid;
 
   @override
   Widget build(BuildContext context) {
@@ -1645,7 +1502,7 @@ class _StatusCard extends StatelessWidget {
       height: 250,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFE6EBE8)),
       ),
@@ -1688,43 +1545,6 @@ class _StatusCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (lidOpen != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: SizedBox(
-                width: double.infinity,
-                height: 40,
-                child: OutlinedButton.icon(
-                  onPressed: lidBusy == true
-                      ? null
-                      : () => onSetLid?.call(!(lidOpen ?? false)),
-                  icon: lidBusy == true
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          lidOpen == true
-                              ? Icons.lock_outline_rounded
-                              : Icons.lock_open_rounded,
-                          size: 18,
-                        ),
-                  label: Text(
-                    lidBusy == true
-                        ? 'Commande...'
-                        : (lidOpen == true ? 'Fermer' : 'Ouvrir'),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: color,
-                    side: BorderSide(color: color.withValues(alpha: 0.35)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -1742,7 +1562,7 @@ class _HistoryCard extends StatelessWidget {
       height: 300,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFE6EBE8)),
       ),
@@ -1914,7 +1734,6 @@ class _InfoCard extends StatelessWidget {
     required this.liters,
     required this.capacityLiters,
     required this.lidOpen,
-    required this.battery,
     required this.lastUpdate,
     required this.statusColor,
     required this.statusText,
@@ -1924,7 +1743,6 @@ class _InfoCard extends StatelessWidget {
   final double liters;
   final double capacityLiters;
   final bool lidOpen;
-  final int battery;
   final String lastUpdate;
   final Color statusColor;
   final String statusText;
@@ -1935,7 +1753,7 @@ class _InfoCard extends StatelessWidget {
       height: 300,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFE6EBE8)),
       ),
@@ -1964,11 +1782,6 @@ class _InfoCard extends StatelessWidget {
             icon: lidOpen
                 ? Icons.lock_open_rounded
                 : Icons.lock_outline_rounded,
-          ),
-          _SummaryRow(
-            label: 'Batterie',
-            value: '$battery%',
-            icon: Icons.battery_5_bar_rounded,
           ),
           const Spacer(),
           Container(
@@ -2073,7 +1886,7 @@ class _BottomNav extends StatelessWidget {
     return NavigationBar(
       height: 68,
       elevation: 0,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).cardColor,
       indicatorColor: const Color(0xFFE8F1ED),
       selectedIndex: selectedPage,
       onDestinationSelected: onSelected,
@@ -2330,6 +2143,7 @@ class _SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<_SettingsPage> {
   String _theme = 'system';
   bool _notificationsEnabled = true;
+  bool _runInBackground = false;
   String _language = 'fr';
 
   @override
@@ -2345,6 +2159,7 @@ class _SettingsPageState extends State<_SettingsPage> {
       _theme = preferences.getString('themeMode') ?? 'system';
       _notificationsEnabled =
           preferences.getBool('notificationsEnabled') ?? true;
+      _runInBackground = preferences.getBool('runInBackground') ?? false;
       _language = preferences.getString('language') ?? 'fr';
     });
   }
@@ -2366,8 +2181,18 @@ class _SettingsPageState extends State<_SettingsPage> {
   Future<void> _setNotifications(bool enabled) async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool('notificationsEnabled', enabled);
+    if (enabled && !kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      await Permission.notification.request();
+    }
     if (!mounted) return;
     setState(() => _notificationsEnabled = enabled);
+  }
+
+  Future<void> _setRunInBackground(bool enabled) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool('runInBackground', enabled);
+    if (!mounted) return;
+    setState(() => _runInBackground = enabled);
   }
 
   Future<void> _setLanguage(String language) async {
@@ -2444,6 +2269,18 @@ class _SettingsPageState extends State<_SettingsPage> {
             ),
             value: _notificationsEnabled,
             onChanged: _setNotifications,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: SwitchListTile(
+            secondary: const Icon(Icons.layers_outlined),
+            title: const Text('Arrière-plan'),
+            subtitle: Text(
+              _runInBackground ? 'Option enregistrée' : 'Application normale',
+            ),
+            value: _runInBackground,
+            onChanged: _setRunInBackground,
           ),
         ),
         const SizedBox(height: 14),

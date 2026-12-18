@@ -43,6 +43,9 @@ sur [GitHub Releases](https://github.com/Romed1400/BinConnect/releases).
 
 - Suivi du remplissage en pourcentage et en litres.
 - Détection du couvercle ouvert ou fermé.
+- Aucun bouton d'ouverture ou de fermeture : l'état du couvercle est affiché uniquement.
+- Aucun niveau de batterie affiché.
+- Aucun mode démonstration au démarrage.
 - Connexion Wi-Fi à l'ESP32.
 - Connexion Bluetooth BLE à l'ESP32.
 - Historique des ouvertures et temps pour atteindre 80 %.
@@ -85,6 +88,33 @@ Dans `Paramètres`, vous pouvez :
 - ouvrir directement le dépôt GitHub du projet.
 
 Les choix de notifications et de langue sont enregistrés localement.
+
+## Arrière-plan
+
+L'option `Arrière-plan` est enregistrée dans les paramètres. Son effet réel
+dépend des règles du système d'exploitation : Android/iOS peuvent suspendre
+l'application, Windows/macOS/Linux peuvent conserver un processus actif selon
+les règles du bureau, et le Web dépend du navigateur.
+
+Les notifications système sont prises en charge hors application sur
+Android, iOS, Windows, macOS et Linux selon les permissions du bureau.
+Sur Android 13+ et iOS, BinConnect demande l'autorisation au démarrage
+et depuis Paramètres.
+
+## Exécution en arrière-plan
+
+La préférence `Arrière-plan` est enregistrée dans les paramètres.
+La continuité réelle dépend des politiques du système :
+
+- Android peut demander l'autorisation des applications actives ou
+  utiliser une tâche périodique selon la version.
+- iOS limite fortement l'exécution continue en arrière-plan.
+- Windows, macOS et Linux peuvent conserver un processus actif selon
+  les règles du bureau et les autorisations de démarrage automatique.
+- Le Web reste limité par le navigateur et les onglets suspendus.
+
+Fermer complètement l'application peut arrêter la surveillance sur
+certaines plateformes.
 
 ## Prérequis selon la plateforme
 
@@ -273,8 +303,7 @@ L'ESP32 doit répondre à `GET /status` avec :
   "fill": 68,
   "liters": 40.8,
   "capacityLiters": 60,
-  "lidOpen": false,
-  "battery": 82
+  "lidOpen": false
 }
 ```
 
@@ -282,8 +311,6 @@ L'ESP32 doit répondre à `GET /status` avec :
 - `liters` ou `volumeLiters` : volume occupé en litres.
 - `capacityLiters`, `capacity` ou `litersTotal` : capacité totale.
 - `lidOpen` : état du couvercle.
-- `battery` : niveau de batterie facultatif.
-
 L'état est actualisé toutes les cinq secondes.
 
 ## Connexion Bluetooth BLE
@@ -319,7 +346,7 @@ server.on("/status", HTTP_GET, [](AsyncWebServerRequest *request) {
     200,
     "application/json",
     "{\"fill\":68,\"liters\":40.8,"
-    "\"capacityLiters\":60,\"lidOpen\":false,\"battery\":82}"
+    "\"capacityLiters\":60,\"lidOpen\":false}"
   );
 });
 

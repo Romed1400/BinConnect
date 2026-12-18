@@ -16,7 +16,6 @@ void main() {
     expect(find.text('Tableau de bord'), findsWidgets);
     expect(find.text('Niveau de remplissage'), findsOneWidget);
     expect(find.text('Couvercle'), findsWidgets);
-    expect(find.text('Démonstration'), findsOneWidget);
   });
 
   testWidgets('dashboard adapts to mobile', (WidgetTester tester) async {
